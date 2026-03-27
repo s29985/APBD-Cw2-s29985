@@ -13,4 +13,7 @@ public abstract class Equipment
         Id = _idCounter++;
         Name = name;
     }
+
+
+
 }
