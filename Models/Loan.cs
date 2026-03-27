@@ -6,6 +6,16 @@ public class Loan
     public int EquipmentId { get; set; }
     public int UserId { get; set; }
 
-    public DateTime LoanDate { get; set; }
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
     public DateTime? ReturnDate { get; set; }
+
+    public decimal CalculatePenalty()
+    {
+        if (ReturnDate == null || ReturnDate <= EndDate)
+            return 0;
+
+        var daysLate = (ReturnDate.Value - EndDate).Days;
+        return daysLate * 10;
+    }
 }
