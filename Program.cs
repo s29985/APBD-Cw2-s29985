@@ -40,7 +40,7 @@ foreach (var e in service.GetAvailableEquipment())
 try
 {
     service.RentEquipment(student.Id, camera.Id);
-    service.RentEquipment(student.Id, projector.Id); // должно выбить ошибку
+    service.RentEquipment(student.Id, projector.Id);
 }
 catch (Exception ex)
 {
@@ -50,3 +50,16 @@ catch (Exception ex)
 
 service.ReturnEquipment(laptop.Id);
 Console.WriteLine("\nLaptop returned");
+
+
+var loan = service.GetUserActiveLoans(student.Id).FirstOrDefault();
+if (loan != null)
+{
+    loan.EndDate = DateTime.Now.AddDays(-3);
+}
+
+service.ReturnEquipment(camera.Id);
+
+
+service.GenerateReport();
+

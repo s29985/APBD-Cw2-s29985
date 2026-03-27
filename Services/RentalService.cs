@@ -1,4 +1,5 @@
 using APBD_Cw2_s29985.Models;
+using System.Linq;
 
 namespace APBD_Cw2_s29985.Services;
 
@@ -32,46 +33,94 @@ public class RentalService
 
     public void RentEquipment(int userId, int equipmentId)
     {
-        var user = _users.FirstOrDefault(u => u.Id == userId);
-        var equipment = _equipment.FirstOrDefault(e => e.Id == equipmentId);
+    var user = _users.FirstOrDefault(u => u.Id == userId);
+    var equipment = _equipment.FirstOrDefault(e => e.Id == equipmentId);
 
-        if (user == null)
-            throw new Exception("User not found");
+    if (user == null || equipment == null)
+        throw new Exception("User or equipment not found");
 
-        if (equipment == null)
-            throw new Exception("Equipment not found");
+    if (!equipment.IsAvailable)
+        throw new Exception("Equipment not available");
 
-        if (!equipment.IsAvailable)
-            throw new Exception("Equipment is not available");
+    var activeLoans = _loans.Count(l => l.UserId == userId && l.ReturnDate == null);
 
-        var activeLoans = _loans.Count(l => l.UserId == userId && l.ReturnDate == null);
+    int maxLoans = user is Student ? 2 : 5;
 
-        if (activeLoans >= user.MaxLoans)
-            throw new Exception("User reached max loans limit");
+    if (activeLoans >= maxLoans)
+        throw new Exception("User reached max loans limit");
 
-        equipment.IsAvailable = false;
+    equipment.IsAvailable = false;
 
-        var loan = new Loan
-        {
-            Id = _loans.Count + 1,
-            EquipmentId = equipmentId,
-            UserId = userId,
-            LoanDate = DateTime.Now
-        };
+    _loans.Add(new Loan
+    {
+        UserId = userId,
+        EquipmentId = equipmentId,
+        StartDate = DateTime.Now,
+        EndDate = DateTime.Now.AddDays(7)
+    });
+}
 
-        _loans.Add(loan);
-    }
 
     public void ReturnEquipment(int equipmentId)
     {
-        var loan = _loans.FirstOrDefault(l => l.EquipmentId == equipmentId && l.ReturnDate == null);
+    var loan = _loans.FirstOrDefault(l => l.EquipmentId == equipmentId && l.ReturnDate == null);
 
-        if (loan == null)
-            throw new Exception("Loan not found");
+    if (loan == null)
+        throw new Exception("Loan not found");
 
-        var equipment = _equipment.First(e => e.Id == equipmentId);
+    loan.ReturnDate = DateTime.Now;
 
-        equipment.IsAvailable = true;
-        loan.ReturnDate = DateTime.Now;
+    var equipment = _equipment.First(e => e.Id == equipmentId);
+    equipment.IsAvailable = true;
+
+    var penalty = loan.CalculatePenalty();
+
+    if (penalty > 0)
+    {
+        Console.WriteLine($"Penalty: {penalty}");
     }
+    }
+
+
+   
+    public List<Loan> GetUserActiveLoans(int userId)
+    {
+        return _loans
+        .Where(l => l.UserId == userId && l.ReturnDate == null)
+        .ToList();
+    }
+
+
+    public List<Loan> GetOverdueLoans()
+    {   
+        return _loans
+        .Where(l => l.ReturnDate == null && l.EndDate < DateTime.Now)
+        .ToList();
+    }
+
+
+    public void MarkEquipmentUnavailable(int equipmentId)
+    {
+    var equipment = _equipment.FirstOrDefault(e => e.Id == equipmentId);
+
+    if (equipment == null)
+        throw new Exception("Equipment not found");
+
+    equipment.IsAvailable = false;
+    }
+
+
+    public void GenerateReport()
+    {
+        Console.WriteLine("\n--- REPORT ---");
+
+        Console.WriteLine($"Total equipment: {_equipment.Count}");
+        Console.WriteLine($"Available: {_equipment.Count(e => e.IsAvailable)}");
+        Console.WriteLine($"Rented: {_equipment.Count(e => !e.IsAvailable)}");
+
+        Console.WriteLine($"Active loans: {_loans.Count(l => l.ReturnDate == null)}");
+        Console.WriteLine($"Overdue loans: {GetOverdueLoans().Count}");
+    }
+
 }
+
